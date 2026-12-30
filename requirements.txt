@@ -1,0 +1,6 @@
+# ORDER MATTERS (Windows + NVIDIA GPU):
+#   1) pehle PyTorch CUDA version install karo (README.md Step 3 dekho)
+#   2) phir:  pip install -r requirements.txt
+ultralytics>=8.4      # YOLO26 ke liye naya version chahiye
+opencv-python
+numpy

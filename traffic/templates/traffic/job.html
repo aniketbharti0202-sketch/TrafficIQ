@@ -1,0 +1,739 @@
+
+{% extends "traffic/base.html" %}
+
+{% block title %}Job {{ job.id }} | TrafficIQ{% endblock %}
+
+{% block head %}
+{% if job.status == "running" %}
+<meta http-equiv="refresh" content="3">
+{% endif %}
+{% endblock %}
+
+{% block content %}
+
+<p><a href="{% url 'home' %}">&larr; Back to Dashboard</a></p>
+
+<h2>
+    Traffic Analysis
+    <span class="pill {{ job.status }}">
+        {{ job.get_status_display }}
+    </span>
+</h2>
+
+<p class="muted">
+    Job #{{ job.id }} |
+    {{ job.video.name|cut:"videos/" }} |
+    {{ job.created|date:"d M Y H:i" }}
+</p>
+
+{% if job.status == "done" %}
+<div style="
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 22px 0;
+">
+
+    <a href="{% url 'download_report' job.id %}"
+       style="
+           display: inline-flex;
+           align-items: center;
+           gap: 10px;
+           background: linear-gradient(135deg, #2563eb, #0ea5e9);
+           color: white;
+           padding: 15px 26px;
+           border-radius: 12px;
+           font-size: 16px;
+           font-weight: 700;
+           text-decoration: none;
+           box-shadow: 0 5px 18px rgba(37,99,235,.35);
+       ">
+        📄 Download PDF Report
+    </a>
+
+    <a href="{% url 'download_excel' job.id %}"
+       style="
+           display: inline-flex;
+           align-items: center;
+           gap: 10px;
+           background: linear-gradient(135deg, #15803d, #22c55e);
+           color: white;
+           padding: 15px 26px;
+           border-radius: 12px;
+           font-size: 16px;
+           font-weight: 700;
+           text-decoration: none;
+           box-shadow: 0 5px 18px rgba(34,197,94,.30);
+       ">
+        📊 Download Excel
+    </a>
+
+</div>
+{% endif %}
+
+{% if job.status == "running" %}
+
+<div class="card">
+    <h3>Processing Video</h3>
+    <p>AI is detecting and tracking vehicles. Please wait.</p>
+
+    <h2>{{ progress }}%</h2>
+
+    <div class="bar">
+        <div style="width: {{ progress }}%"></div>
+    </div>
+
+    <div class="stats-grid" style="margin-top: 20px;">
+
+        <div class="stat-card">
+            <p>Processed Frames</p>
+            <h2>{{ progress_details.frame }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Total Frames</p>
+            <h2>{{ progress_details.total }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Processing FPS</p>
+            <h2>{{ progress_details.fps }}</h2>
+        </div>
+
+    </div>
+
+    <p class="muted">Page automatically refreshes every 3 seconds.</p>
+</div>
+
+{% elif job.status == "failed" %}
+
+<div class="error">
+    <h3>Job Failed</h3>
+    <pre>{{ job.error }}</pre>
+</div>
+
+{% elif summary %}
+
+<!-- Main Statistics -->
+<div class="stats-grid">
+
+    <div class="stat-card">
+        <p>Total Vehicles</p>
+        <h2>{{ summary.total }}</h2>
+    </div>
+
+    <div class="stat-card">
+        <p>Downward Traffic</p>
+        <h2>{{ summary.down.car|default:0|add:summary.down.motorcycle|default:0|add:summary.down.bus|default:0|add:summary.down.truck|default:0 }}</h2>
+    </div>
+
+    <div class="stat-card">
+        <p>Upward Traffic</p>
+        <h2>{{ summary.up.car|default:0|add:summary.up.motorcycle|default:0|add:summary.up.bus|default:0|add:summary.up.truck|default:0 }}</h2>
+    </div>
+
+    <div class="stat-card">
+        <p>Processing FPS</p>
+        <h2>{{ summary.avg_fps }}</h2>
+    </div>
+
+</div>
+
+<!-- Video Information -->
+<div class="card">
+    <h3>Video Information</h3>
+    <p class="muted">
+        Video duration: {{ summary.seconds }} seconds
+    </p>
+    <p class="muted">
+        Frames processed: {{ summary.frames }}
+    </p>
+</div>
+
+<!-- Charts -->
+<div class="charts-grid">
+
+    <div class="card">
+        <h3>Vehicle Type Distribution</h3>
+        <div class="chart-box">
+            <canvas id="vehicleChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Traffic Direction</h3>
+        <div class="chart-box">
+            <canvas id="directionChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Lane-wise Traffic</h3>
+        <div class="chart-box">
+            <canvas id="laneChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Lane Traffic Distribution</h3>
+        <div class="chart-box">
+            <canvas id="lanePieChart"></canvas>
+        </div>
+    </div>
+
+</div>
+
+<!-- CONGESTION ANALYTICS -->
+
+{% if congestion_overall %}
+
+<div class="card">
+    <h3>Traffic Congestion Analysis</h3>
+    <p class="muted">
+        Traffic density and stationary vehicle analysis.
+    </p>
+</div>
+
+<div class="stats-grid">
+
+    <div class="stat-card">
+        <p>Average Vehicle Count</p>
+        <h2>{{ congestion_overall.avg_count|floatformat:1 }}</h2>
+    </div>
+
+    <div class="stat-card">
+        <p>Peak Vehicle Count</p>
+        <h2>{{ congestion_overall.peak|floatformat:1 }}</h2>
+    </div>
+
+    <div class="stat-card">
+        <p>Average Stationary Ratio</p>
+        <h2>{{ congestion_overall.avg_still|floatformat:1 }}%</h2>
+    </div>
+
+    <div class="stat-card">
+        <p>Stopped Vehicles</p>
+        <h2>{{ summary.stopped|length }}</h2>
+    </div>
+
+</div>
+
+<div class="card">
+
+    <!-- CONGESTION CHARTS -->
+
+    <div class="charts-grid">
+
+        <div class="card">
+            <h3>Overall Congestion Distribution</h3>
+            <div class="chart-box">
+                <canvas id="congestionChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Lane-wise Average Vehicle Density</h3>
+            <div class="chart-box">
+                <canvas id="congestionLaneChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <h3>Lane-wise Congestion Details</h3>
+
+    <table>
+        <tr>
+            <th>Lane</th>
+            <th>Average Vehicles</th>
+            <th>Peak Vehicles</th>
+            <th>Low %</th>
+            <th>Moderate %</th>
+            <th>High %</th>
+            <th>Severe %</th>
+        </tr>
+
+        {% for lane in congestion_rows %}
+        <tr>
+            <td>Lane {{ lane.lane }}</td>
+            <td>{{ lane.avg_count|floatformat:1 }}</td>
+            <td>{{ lane.peak|floatformat:1 }}</td>
+            <td>{{ lane.low }}%</td>
+            <td>{{ lane.moderate }}%</td>
+            <td>{{ lane.high }}%</td>
+            <td>{{ lane.severe }}%</td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="7">No lane congestion data available.</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+</div>
+
+<div class="card">
+    <h3>Stopped Vehicle Detection</h3>
+
+    {% if summary.stopped %}
+    <table>
+        <tr>
+            <th>Time</th>
+            <th>Vehicle ID</th>
+            <th>Vehicle</th>
+            <th>Lane</th>
+            <th>Stopped Seconds</th>
+            <th>Reason</th>
+        </tr>
+
+        {% for vehicle in summary.stopped %}
+        <tr>
+            <td>{{ vehicle.time }}</td>
+            <td>{{ vehicle.id }}</td>
+            <td>{{ vehicle.vehicle }}</td>
+            <td>{{ vehicle.lane }}</td>
+            <td>{{ vehicle.seconds }}</td>
+            <td>{{ vehicle.reason }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+    <p class="muted">No stopped vehicles detected.</p>
+    {% endif %}
+</div>
+
+{% endif %}
+
+<!-- Vehicle Details -->
+<div class="card">
+    <h3>Vehicle Statistics</h3>
+
+    <table>
+        <tr>
+            <th>Vehicle Type</th>
+            <th>Downward</th>
+            <th>Upward</th>
+            <th>Total</th>
+        </tr>
+
+        <tr>
+            <td>Car</td>
+            <td>{{ summary.down.car|default:0 }}</td>
+            <td>{{ summary.up.car|default:0 }}</td>
+            <td>{{ summary.down.car|default:0|add:summary.up.car|default:0 }}</td>
+        </tr>
+
+        <tr>
+            <td>Motorcycle</td>
+            <td>{{ summary.down.motorcycle|default:0 }}</td>
+            <td>{{ summary.up.motorcycle|default:0 }}</td>
+            <td>{{ summary.down.motorcycle|default:0|add:summary.up.motorcycle|default:0 }}</td>
+        </tr>
+
+        <tr>
+            <td>Bus</td>
+            <td>{{ summary.down.bus|default:0 }}</td>
+            <td>{{ summary.up.bus|default:0 }}</td>
+            <td>{{ summary.down.bus|default:0|add:summary.up.bus|default:0 }}</td>
+        </tr>
+
+        <tr>
+            <td>Truck</td>
+            <td>{{ summary.down.truck|default:0 }}</td>
+            <td>{{ summary.up.truck|default:0 }}</td>
+            <td>{{ summary.down.truck|default:0|add:summary.up.truck|default:0 }}</td>
+        </tr>
+    </table>
+</div>
+
+<!-- Lane Details -->
+{% if summary.lanes %}
+<div class="card">
+    <h3>Lane-wise Vehicle Count</h3>
+
+    <table>
+        <tr>
+            <th>Lane</th>
+            <th>Down</th>
+            <th>Up</th>
+            <th>Total</th>
+        </tr>
+
+        {% for lane in summary.lanes %}
+        <tr>
+            <td>Lane {{ lane.lane }}</td>
+            <td>{{ lane.down }}</td>
+            <td>{{ lane.up }}</td>
+            <td>{{ lane.down|add:lane.up }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% endif %}
+
+<!-- Downloads -->
+<div class="card download-list">
+
+    <h3>Download Results</h3>
+
+    {% for f in files %}
+        <a href="{% url 'download' job.id f %}">
+            {{ f }}
+        </a>
+        <br>
+    {% empty %}
+        <p class="muted">No downloadable files available.</p>
+    {% endfor %}
+</div>
+
+<!-- Safely pass Django summary data to JavaScript -->
+{{ summary|json_script:"traffic-summary" }}
+
+<script>
+
+// =====================================
+// CHART GLOBAL THEME
+// =====================================
+
+Chart.defaults.color = "#cbd5e1";
+Chart.defaults.borderColor = "#334155";
+Chart.defaults.font.family = "Arial";
+Chart.defaults.font.size = 12;
+
+// =====================================
+// READ SUMMARY DATA
+// =====================================
+
+const summary = JSON.parse(
+    document.getElementById("traffic-summary").textContent
+);
+
+const types = ["car", "motorcycle", "bus", "truck"];
+
+const down = summary.down || {};
+const up = summary.up || {};
+
+// =====================================
+// VEHICLE TYPE DISTRIBUTION
+// =====================================
+
+const vehicleTotals = types.map(
+    type => (down[type] || 0) + (up[type] || 0)
+);
+
+new Chart(document.getElementById("vehicleChart"), {
+    type: "doughnut",
+
+    data: {
+        labels: ["Car", "Motorcycle", "Bus", "Truck"],
+
+        datasets: [{
+            label: "Vehicles",
+            data: vehicleTotals,
+            backgroundColor: [
+                "#38bdf8",
+                "#f472b6",
+                "#fb923c",
+                "#facc15"
+            ],
+            borderColor: "#151f32",
+            borderWidth: 3,
+            hoverOffset: 8
+        }]
+    },
+
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+
+        plugins: {
+            legend: {
+                position: "top",
+                labels: {
+                    padding: 15,
+                    usePointStyle: true
+                }
+            }
+        }
+    }
+});
+
+// =====================================
+// TRAFFIC DIRECTION
+// =====================================
+
+const downTotal = types.reduce(
+    (sum, type) => sum + (down[type] || 0), 0
+);
+
+const upTotal = types.reduce(
+    (sum, type) => sum + (up[type] || 0), 0
+);
+
+new Chart(document.getElementById("directionChart"), {
+    type: "bar",
+
+    data: {
+        labels: ["Downward", "Upward"],
+
+        datasets: [{
+            label: "Vehicles",
+            data: [downTotal, upTotal],
+            backgroundColor: ["#38bdf8", "#34d399"],
+            borderRadius: 6
+        }]
+    },
+
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+
+        plugins: {
+            legend: {
+                display: false
+            }
+        },
+
+        scales: {
+            x: {
+                grid: {
+                    display: false
+                }
+            },
+
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    precision: 0
+                }
+            }
+        }
+    }
+});
+
+// =====================================
+// LANE-WISE TRAFFIC
+// =====================================
+
+const lanes = summary.lanes || [];
+
+const laneLabels = lanes.map(
+    lane => "Lane " + lane.lane
+);
+
+const laneDown = lanes.map(
+    lane => lane.down || 0
+);
+
+const laneUp = lanes.map(
+    lane => lane.up || 0
+);
+
+new Chart(document.getElementById("laneChart"), {
+    type: "bar",
+
+    data: {
+        labels: laneLabels,
+
+        datasets: [
+            {
+                label: "Downward",
+                data: laneDown,
+                backgroundColor: "#38bdf8",
+                borderRadius: 5
+            },
+
+            {
+                label: "Upward",
+                data: laneUp,
+                backgroundColor: "#34d399",
+                borderRadius: 5
+            }
+        ]
+    },
+
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+
+        scales: {
+            x: {
+                stacked: true,
+                grid: {
+                    display: false
+                }
+            },
+
+            y: {
+                stacked: true,
+                beginAtZero: true,
+                ticks: {
+                    precision: 0
+                }
+            }
+        }
+    }
+});
+
+// =====================================
+// LANE TRAFFIC DISTRIBUTION
+// =====================================
+
+const laneTotals = lanes.map(
+    lane => (lane.down || 0) + (lane.up || 0)
+);
+
+new Chart(document.getElementById("lanePieChart"), {
+    type: "pie",
+
+    data: {
+        labels: laneLabels,
+
+        datasets: [{
+            label: "Vehicles",
+            data: laneTotals,
+
+            backgroundColor: [
+                "#38bdf8",
+                "#34d399",
+                "#f472b6",
+                "#fb923c",
+                "#a78bfa",
+                "#facc15"
+            ],
+
+            borderColor: "#151f32",
+            borderWidth: 3,
+            hoverOffset: 8
+        }]
+    },
+
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+
+        plugins: {
+            legend: {
+                position: "bottom",
+
+                labels: {
+                    padding: 15,
+                    usePointStyle: true
+                }
+            }
+        }
+    }
+});
+
+// =====================================
+// OVERALL CONGESTION DISTRIBUTION
+// =====================================
+
+const congestion = summary.congestion || {};
+const overallCongestion = congestion.ALL || {};
+const congestionPct = overallCongestion.pct || {};
+
+new Chart(document.getElementById("congestionChart"), {
+    type: "doughnut",
+
+    data: {
+        labels: ["LOW", "MODERATE", "HIGH", "SEVERE"],
+
+        datasets: [{
+            label: "Congestion Time",
+            data: [
+                congestionPct.LOW || 0,
+                congestionPct.MODERATE || 0,
+                congestionPct.HIGH || 0,
+                congestionPct.SEVERE || 0
+            ],
+            backgroundColor: [
+                "#34d399",
+                "#facc15",
+                "#fb923c",
+                "#ef4444"
+            ],
+            borderColor: "#151f32",
+            borderWidth: 3,
+            hoverOffset: 8
+        }]
+    },
+
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+
+        plugins: {
+            legend: {
+                position: "bottom",
+                labels: {
+                    padding: 15,
+                    usePointStyle: true
+                }
+            }
+        }
+    }
+});
+
+// =====================================
+// LANE-WISE AVERAGE VEHICLE DENSITY
+// =====================================
+
+const congestionLaneLabels = lanes.map(
+    lane => "Lane " + lane.lane
+);
+
+const congestionLaneValues = lanes.map(lane => {
+    const laneData = congestion["L" + lane.lane] || {};
+    return laneData.avg_count || 0;
+});
+
+new Chart(document.getElementById("congestionLaneChart"), {
+    type: "bar",
+
+    data: {
+        labels: congestionLaneLabels,
+
+        datasets: [{
+            label: "Average Vehicles",
+            data: congestionLaneValues,
+            backgroundColor: "#38bdf8",
+            borderRadius: 6
+        }]
+    },
+
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+
+        plugins: {
+            legend: {
+                display: false
+            }
+        },
+
+        scales: {
+            x: {
+                grid: {
+                    display: false
+                }
+            },
+
+            y: {
+                beginAtZero: true,
+                title: {
+                    display: true,
+                    text: "Average Vehicle Count"
+                }
+            }
+        }
+    }
+});
+
+</script>
+
+{% endif %}
+
+{% endblock %}

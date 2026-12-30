@@ -1,0 +1,52 @@
+
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+
+<h1 style="margin-bottom:25px;">TrafficIQ Admin Dashboard</h1>
+
+<div style="
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+    gap:18px;
+    margin-bottom:35px;
+">
+
+    <div style="background:#1e293b;color:white;padding:24px;border-radius:12px;">
+        <h2 style="font-size:32px;margin:0;">
+            {{ admin_job_stats.total }}
+        </h2>
+        <p>Total Jobs</p>
+    </div>
+
+    <div style="background:#166534;color:white;padding:24px;border-radius:12px;">
+        <h2 style="font-size:32px;margin:0;">
+            {{ admin_job_stats.completed }}
+        </h2>
+        <p>Completed Jobs</p>
+    </div>
+
+    <div style="background:#92400e;color:white;padding:24px;border-radius:12px;">
+        <h2 style="font-size:32px;margin:0;">
+            {{ admin_job_stats.running }}
+        </h2>
+        <p>Running Jobs</p>
+    </div>
+
+    <div style="background:#991b1b;color:white;padding:24px;border-radius:12px;">
+        <h2 style="font-size:32px;margin:0;">
+            {{ admin_job_stats.failed }}
+        </h2>
+        <p>Failed Jobs</p>
+    </div>
+
+</div>
+
+<h2>Administration</h2>
+
+<div id="content-main">
+    {% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}
+</div>
+
+{% endblock %}

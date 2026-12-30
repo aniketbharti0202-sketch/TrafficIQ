@@ -1,0 +1,233 @@
+
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+
+<h1 style="margin-bottom:25px;">TrafficIQ Admin Dashboard</h1>
+
+<!-- Dashboard Statistics Cards -->
+<div style="
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+    gap:18px;
+    margin-bottom:35px;
+">
+
+    <div style="background:#1e293b;color:white;padding:24px;border-radius:12px;">
+        <h2 style="font-size:32px;margin:0;">
+            {{ admin_job_stats.total }}
+        </h2>
+        <p>Total Jobs</p>
+    </div>
+
+    <div style="background:#166534;color:white;padding:24px;border-radius:12px;">
+        <h2 style="font-size:32px;margin:0;">
+            {{ admin_job_stats.completed }}
+        </h2>
+        <p>Completed Jobs</p>
+    </div>
+
+    <div style="background:#92400e;color:white;padding:24px;border-radius:12px;">
+        <h2 style="font-size:32px;margin:0;">
+            {{ admin_job_stats.running }}
+        </h2>
+        <p>Running Jobs</p>
+    </div>
+
+    <div style="background:#991b1b;color:white;padding:24px;border-radius:12px;">
+        <h2 style="font-size:32px;margin:0;">
+            {{ admin_job_stats.failed }}
+        </h2>
+        <p>Failed Jobs</p>
+    </div>
+
+</div>
+
+<!-- Recent Activity -->
+<h2 style="margin-bottom:15px;">Recent Activity</h2>
+
+<div style="overflow-x:auto;margin-bottom:35px;">
+
+    <table style="width:100%;border-collapse:collapse;background:var(--body-bg);">
+
+        <thead>
+            <tr style="background:var(--darkened-bg);">
+                <th style="padding:12px;text-align:left;">Job ID</th>
+                <th style="padding:12px;text-align:left;">User</th>
+                <th style="padding:12px;text-align:left;">Video</th>
+                <th style="padding:12px;text-align:left;">Status</th>
+                <th style="padding:12px;text-align:left;">Created</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for job in recent_jobs %}
+
+            <tr style="border-bottom:1px solid var(--border-color);">
+
+                <!-- Clickable Job ID -->
+                <td style="padding:12px;">
+                    <a href="{% url 'admin:traffic_job_change' job.id %}">
+                        #{{ job.id }}
+                    </a>
+                </td>
+
+                <!-- Username -->
+                <td style="padding:12px;">
+                    {{ job.user.username|default:"Unknown" }}
+                </td>
+
+                <!-- Video -->
+                <td style="padding:12px;">
+                    {{ job.video.name|default:"No video" }}
+                </td>
+
+                <!-- Colourful Status -->
+                <td style="padding:12px;">
+                    <span style="
+                        padding:5px 12px;
+                        border-radius:12px;
+                        color:white;
+                        font-weight:bold;
+                        background:
+                        {% if job.status == 'done' %}#16a34a
+                        {% elif job.status == 'running' %}#d97706
+                        {% elif job.status == 'failed' %}#dc2626
+                        {% else %}#64748b{% endif %};
+                    ">
+                        {{ job.get_status_display }}
+                    </span>
+                </td>
+
+                <!-- Created Date -->
+                <td style="padding:12px;">
+                    {{ job.created|date:"d M Y, h:i A" }}
+                </td>
+
+            </tr>
+
+            {% empty %}
+
+            <tr>
+                <td colspan="5" style="padding:15px;">
+                    No recent jobs found.
+                </td>
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+
+</div>
+
+<!-- User Management Statistics -->
+<h2 style="margin-bottom:15px;">User Management</h2>
+
+<div style="
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+    gap:18px;
+    margin-bottom:35px;
+">
+
+    <div style="background:#334155;color:white;padding:24px;border-radius:12px;">
+        <h2 style="font-size:32px;margin:0;">
+            {{ admin_user_stats.total }}
+        </h2>
+        <p>Total Registered Users</p>
+    </div>
+
+    <div style="background:#166534;color:white;padding:24px;border-radius:12px;">
+        <h2 style="font-size:32px;margin:0;">
+            {{ admin_user_stats.active }}
+        </h2>
+        <p>Active Users</p>
+    </div>
+
+    <div style="background:#6d28d9;color:white;padding:24px;border-radius:12px;">
+        <h2 style="font-size:32px;margin:0;">
+            {{ admin_user_stats.superusers }}
+        </h2>
+        <p>Superusers</p>
+    </div>
+
+</div>
+
+<!-- Recently Registered Users -->
+<h2 style="margin-bottom:15px;">Recently Registered Users</h2>
+
+<div style="overflow-x:auto;margin-bottom:35px;">
+
+    <table style="width:100%;border-collapse:collapse;background:var(--body-bg);">
+
+        <thead>
+            <tr style="background:var(--darkened-bg);">
+                <th style="padding:12px;text-align:left;">Username</th>
+                <th style="padding:12px;text-align:left;">Email</th>
+                <th style="padding:12px;text-align:left;">Status</th>
+                <th style="padding:12px;text-align:left;">Joined</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for user in recent_users %}
+
+            <tr style="border-bottom:1px solid var(--border-color);">
+
+                <td style="padding:12px;">
+                    <a href="{% url 'admin:auth_user_change' user.id %}">
+                        {{ user.username }}
+                    </a>
+                </td>
+
+                <td style="padding:12px;">
+                    {{ user.email|default:"Not provided" }}
+                </td>
+
+                <td style="padding:12px;">
+                    {% if user.is_active %}
+                        <span style="background:#16a34a;color:white;padding:5px 12px;border-radius:12px;font-weight:bold;">
+                            Active
+                        </span>
+                    {% else %}
+                        <span style="background:#dc2626;color:white;padding:5px 12px;border-radius:12px;font-weight:bold;">
+                            Inactive
+                        </span>
+                    {% endif %}
+                </td>
+
+                <td style="padding:12px;">
+                    {{ user.date_joined|date:"d M Y, h:i A" }}
+                </td>
+
+            </tr>
+
+            {% empty %}
+
+            <tr>
+                <td colspan="4" style="padding:15px;">
+                    No registered users found.
+                </td>
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+
+</div>
+
+<!-- Original Django Administration -->
+<h2>Administration</h2>
+
+<div id="content-main">
+    {% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}
+</div>
+
+{% endblock %}
