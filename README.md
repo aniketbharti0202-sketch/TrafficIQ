@@ -22,6 +22,14 @@ The platform provides vehicle counting, direction-wise analytics, lane-wise stat
 - **User Authentication:** Login, registration and user-specific job history.
 - **Admin Dashboard:** Job monitoring, user management and system statistics.
 
+## 📸 Project Screenshots
+
+### 1. Main Dashboard
+![TrafficIQ Main Dashboard](screenshots/dashboard-main.png)
+
+### 2. Traffic Analytics Dashboard
+![TrafficIQ Analytics Dashboard](screenshots/dashboard-stats.png)
+
 ## 🛠️ Technology Stack
 
 | Category | Technologies |
