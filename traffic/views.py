@@ -254,17 +254,14 @@ def download_report(request, job_id):
     job = get_user_job(request, job_id)
     services.refresh_status(job)
 
-    # PDF sirf completed jobs ke liye
     if job.status != Job.Status.DONE:
         raise Http404("Report is available only for completed jobs.")
 
     summary = services.read_summary(job)
-
     if not summary:
         raise Http404("Summary data not found.")
 
     buffer = BytesIO()
-
     doc = SimpleDocTemplate(
         buffer,
         pagesize=A4,
@@ -275,7 +272,6 @@ def download_report(request, job_id):
     )
 
     styles = getSampleStyleSheet()
-
     title_style = ParagraphStyle(
         "TrafficIQTitle",
         parent=styles["Title"],
@@ -284,7 +280,6 @@ def download_report(request, job_id):
         alignment=TA_CENTER,
         spaceAfter=12,
     )
-
     heading_style = ParagraphStyle(
         "SectionHeading",
         parent=styles["Heading2"],
@@ -294,17 +289,15 @@ def download_report(request, job_id):
         spaceAfter=8,
     )
 
-    story = []
-
-    story.append(Paragraph("TrafficIQ", title_style))
-    story.append(
-        Paragraph("Vehicle Detection & Traffic Analytics Report",
-                  styles["Heading3"])
-    )
-    story.append(Spacer(1, 12))
-
-    # Job information
-    story.append(Paragraph("Job Information", heading_style))
+    story = [
+        Paragraph("TrafficIQ", title_style),
+        Paragraph(
+            "Vehicle Detection & Traffic Analytics Report",
+            styles["Heading3"],
+        ),
+        Spacer(1, 12),
+        Paragraph("Job Information", heading_style),
+    ]
 
     job_data = [
         ["Job ID", str(job.id)],
@@ -324,8 +317,118 @@ def download_report(request, job_id):
             ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
             ("PADDING", (0, 0), (-1, -1), 8),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ])
+        ]),
     ))
+
+    # Vehicle statistics
+    story.append(Paragraph("Vehicle Statistics", heading_style))
+    vehicle_types = ["car", "motorcycle", "bus", "truck"]
+    down = summary.get("down") or {}
+    up = summary.get("up") or {}
+
+    vehicle_data = [["Vehicle Type", "Downward", "Upward", "Total"]]
+    for vehicle in vehicle_types:
+        down_count = down.get(vehicle, 0)
+        up_count = up.get(vehicle, 0)
+        vehicle_data.append([
+            vehicle.title(),
+            str(down_count),
+            str(up_count),
+            str(down_count + up_count),
+        ])
+
+    vehicle_data.append([
+        "TOTAL",
+        str(sum(down.get(v, 0) for v in vehicle_types)),
+        str(sum(up.get(v, 0) for v in vehicle_types)),
+        str(summary.get("total", 0)),
+    ])
+
+    story.append(Table(
+        vehicle_data,
+        repeatRows=1,
+        style=TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0877c9")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#e8f1fa")),
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+            ("ALIGN", (1, 1), (-1, -1), "CENTER"),
+            ("PADDING", (0, 0), (-1, -1), 8),
+        ]),
+    ))
+
+    # Lane-wise traffic statistics
+    story.append(Paragraph("Lane-wise Traffic Statistics", heading_style))
+    lane_data = [["Lane", "Downward", "Upward", "Total"]]
+
+    for lane in summary.get("lanes", []):
+        lane_down = lane.get("down", 0)
+        lane_up = lane.get("up", 0)
+        lane_data.append([
+            f'Lane {lane.get("lane", "-")}',
+            str(lane_down),
+            str(lane_up),
+            str(lane_down + lane_up),
+        ])
+
+    if len(lane_data) == 1:
+        lane_data.append(["No data", "-", "-", "-"])
+
+    story.append(Table(
+        lane_data,
+        repeatRows=1,
+        style=TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0877c9")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+            ("ALIGN", (1, 1), (-1, -1), "CENTER"),
+            ("PADDING", (0, 0), (-1, -1), 8),
+        ]),
+    ))
+
+    # Congestion analysis
+    story.append(Paragraph("Congestion Analysis", heading_style))
+    congestion = summary.get("congestion") or {}
+    overall = congestion.get("ALL") or {}
+    pct = overall.get("pct") or {}
+
+    congestion_data = [
+        ["Metric", "Value"],
+        ["Average Vehicle Count", str(overall.get("avg_count", 0))],
+        ["Peak Vehicle Count", str(overall.get("peak", 0))],
+        ["LOW Congestion", f'{pct.get("LOW", 0)}%'],
+        ["MODERATE Congestion", f'{pct.get("MODERATE", 0)}%'],
+        ["HIGH Congestion", f'{pct.get("HIGH", 0)}%'],
+        ["SEVERE Congestion", f'{pct.get("SEVERE", 0)}%'],
+    ]
+
+    story.append(Table(
+        congestion_data,
+        colWidths=[80 * mm, 80 * mm],
+        style=TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0877c9")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+            ("PADDING", (0, 0), (-1, -1), 8),
+        ]),
+    ))
+
+    story.append(Spacer(1, 18))
+    story.append(Paragraph(
+        "Generated by TrafficIQ - AI-powered Traffic Analytics System",
+        styles["Italic"],
+    ))
+
+    doc.build(story)
+    buffer.seek(0)
+
+    return FileResponse(
+        buffer,
+        as_attachment=True,
+        filename=f"TrafficIQ_Job_{job.id}_Report.pdf",
+        content_type="application/pdf",
+    )
+
 
 @login_required
 def download_excel(request, job_id):
@@ -478,123 +581,6 @@ def download_excel(request, job_id):
         ),
     )
 
-    # Vehicle statistics
-    story.append(Paragraph("Vehicle Statistics", heading_style))
-
-    vehicle_types = ["car", "motorcycle", "bus", "truck"]
-    down = summary.get("down") or {}
-    up = summary.get("up") or {}
-
-    vehicle_data = [
-        ["Vehicle Type", "Downward", "Upward", "Total"]
-    ]
-
-    for vehicle in vehicle_types:
-        down_count = down.get(vehicle, 0)
-        up_count = up.get(vehicle, 0)
-
-        vehicle_data.append([
-            vehicle.title(),
-            str(down_count),
-            str(up_count),
-            str(down_count + up_count),
-        ])
-
-    vehicle_data.append([
-        "TOTAL",
-        str(sum(down.get(v, 0) for v in vehicle_types)),
-        str(sum(up.get(v, 0) for v in vehicle_types)),
-        str(summary.get("total", 0)),
-    ])
-
-    story.append(Table(
-        vehicle_data,
-        repeatRows=1,
-        style=TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0877c9")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-            ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#e8f1fa")),
-            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-            ("ALIGN", (1, 1), (-1, -1), "CENTER"),
-            ("PADDING", (0, 0), (-1, -1), 8),
-        ])
-    ))
-
-    # Lane statistics
-    story.append(Paragraph("Lane-wise Traffic Statistics", heading_style))
-
-    lane_data = [["Lane", "Downward", "Upward", "Total"]]
-
-    for lane in summary.get("lanes", []):
-        lane_down = lane.get("down", 0)
-        lane_up = lane.get("up", 0)
-
-        lane_data.append([
-            f'Lane {lane.get("lane", "-")}',
-            str(lane_down),
-            str(lane_up),
-            str(lane_down + lane_up),
-        ])
-
-    if len(lane_data) == 1:
-        lane_data.append(["No data", "-", "-", "-"])
-
-    story.append(Table(
-        lane_data,
-        repeatRows=1,
-        style=TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0877c9")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-            ("ALIGN", (1, 1), (-1, -1), "CENTER"),
-            ("PADDING", (0, 0), (-1, -1), 8),
-        ])
-    ))
-
-    # Congestion statistics
-    story.append(Paragraph("Congestion Analysis", heading_style))
-
-    congestion = summary.get("congestion") or {}
-    overall = congestion.get("ALL") or {}
-    pct = overall.get("pct") or {}
-
-    congestion_data = [
-        ["Metric", "Value"],
-        ["Average Vehicle Count", str(overall.get("avg_count", 0))],
-        ["Peak Vehicle Count", str(overall.get("peak", 0))],
-        ["LOW Congestion", f'{pct.get("LOW", 0)}%'],
-        ["MODERATE Congestion", f'{pct.get("MODERATE", 0)}%'],
-        ["HIGH Congestion", f'{pct.get("HIGH", 0)}%'],
-        ["SEVERE Congestion", f'{pct.get("SEVERE", 0)}%'],
-    ]
-
-    story.append(Table(
-        congestion_data,
-        colWidths=[80 * mm, 80 * mm],
-        style=TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0877c9")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-            ("PADDING", (0, 0), (-1, -1), 8),
-        ])
-    ))
-
-    story.append(Spacer(1, 18))
-    story.append(Paragraph(
-        "Generated by TrafficIQ - AI-powered Traffic Analytics System",
-        styles["Italic"]
-    ))
-
-    doc.build(story)
-
-    buffer.seek(0)
-
-    return FileResponse(
-        buffer,
-        as_attachment=True,
-        filename=f"TrafficIQ_Job_{job.id}_Report.pdf",
-        content_type="application/pdf",
-    )
 # ==========================
 # USER AUTHENTICATION
 # ==========================

@@ -271,3 +271,9 @@ This project uses Ultralytics YOLO. Review the applicable Ultralytics licensing 
 https://www.ultralytics.com/license
 
 This repository is intended for educational and portfolio purposes.
+
+## ?? Project Demo
+
+Watch the complete TrafficIQ demonstration:
+
+[? Watch TrafficIQ Demo Video](demo/trafficiq-demo.mp4)
