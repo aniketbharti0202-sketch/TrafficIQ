@@ -43,6 +43,10 @@ def start_job(job):
         # Vehicle 3 seconds tak stationary rahe to report karo
         "--stopped-seconds", "3",
     ]
+        # Speed calibration
+    calibration_file = Path(settings.BASE_DIR) / "calibration.json"
+    if calibration_file.exists():
+        cmd += ["--calib", str(calibration_file)]
 
     # Per-video lane configuration
     if job.lane_config:

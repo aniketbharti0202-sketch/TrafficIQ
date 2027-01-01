@@ -195,6 +195,7 @@ def job_detail(request, job_id):
                 }
 
             ctx["summary"] = summary
+            ctx["speed"] = summary.get("speed") or {}
 
             # Prepare congestion data for dashboard
             congestion = summary.get("congestion") or {}
@@ -319,7 +320,28 @@ def download_report(request, job_id):
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ]),
     ))
+    # Speed Analytics
+    speed = summary.get("speed") or {}
 
+    story.append(Paragraph("Speed Analytics", heading_style))
+
+    speed_data = [
+        ["Metric", "Value"],
+        ["Average Speed", f'{speed.get("average_kmh", 0)} km/h'],
+        ["Maximum Speed", f'{speed.get("max_kmh", 0)} km/h'],
+        ["Minimum Speed", f'{speed.get("min_kmh", 0)} km/h'],
+        ["Speed Readings", str(speed.get("readings", 0))],
+    ]
+
+    story.append(Table(
+        speed_data,
+        colWidths=[55 * mm, 105 * mm],
+        style=TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8f1fa")),
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+            ("PADDING", (0, 0), (-1, -1), 8),
+        ]),
+    ))
     # Vehicle statistics
     story.append(Paragraph("Vehicle Statistics", heading_style))
     vehicle_types = ["car", "motorcycle", "bus", "truck"]
@@ -487,6 +509,15 @@ def download_excel(request, job_id):
     ws.append(["Total Frames", summary.get("frames", 0)])
     ws.append(["Duration (seconds)", summary.get("seconds", 0)])
     ws.append(["Average FPS", summary.get("avg_fps", 0)])
+    # Speed Analytics
+    speed = summary.get("speed") or {}
+
+    ws.append(["Average Speed (km/h)", speed.get("average_kmh", 0)])
+    ws.append(["Maximum Speed (km/h)", speed.get("max_kmh", 0)])
+    ws.append(["Minimum Speed (km/h)", speed.get("min_kmh", 0)])
+    ws.append(["Speed Readings", speed.get("readings", 0)])
+
+
 
     ws.append([
         "Generated On",

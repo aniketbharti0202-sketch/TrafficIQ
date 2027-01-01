@@ -351,10 +351,22 @@ def run(args, model=None):
             wr.writerow(["video_time_sec", "track_id", "vehicle", "lane", "still_seconds", "reason"])
             wr.writerows(stopped_rows)
     if args.summary_json:
+        speed_values = [
+    speed
+    for values in zone_speeds.values()
+    for speed in values
+    ]
+        speed_stats = {
+            "readings": len(speed_values),
+            "average_kmh": round(sum(speed_values) / len(speed_values), 1) if speed_values else 0,
+            "max_kmh": round(max(speed_values), 1) if speed_values else 0,
+            "min_kmh": round(min(speed_values), 1) if speed_values else 0,
+        }
         n_lanes = lane_set.n_lanes if lane_set else 1
         summary = {
             "total": counter.total(), "frames": frame_no, "seconds": round(frame_no / src_fps, 1),
             "avg_fps": round(frame_no / max(time.time() - t_start, 1e-6), 1), "video": os.path.basename(str(args.video)),
+            "speed": speed_stats,
             "down": dict(counter.counts["down"]), "up": dict(counter.counts["up"]),
             "lanes": [{"lane": n, "down": counter.lane_counts[(n, "down")].total(), "up": counter.lane_counts[(n, "up")].total()}
                       for n in range(1, n_lanes + 1)],

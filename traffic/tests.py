@@ -17,6 +17,7 @@ TMP = Path(tempfile.mkdtemp())
 
 
 # Fake counter: YOLO ki jagah ek chhoti script
+
 FAKE_OK = textwrap.dedent('''
     import argparse, json, time
     from pathlib import Path
@@ -30,6 +31,7 @@ FAKE_OK = textwrap.dedent('''
         "--summary-json",
         "--progress-file",
         "--lanes",
+        "--calib",
         "--stopped-seconds"
     ):
         ap.add_argument(a)
@@ -72,6 +74,7 @@ FAKE_OK = textwrap.dedent('''
     }))
 ''')
 
+
 FAKE_FAIL = (
     "import sys\n"
     "print('CUDA out of memory (nakli error)')\n"
@@ -105,7 +108,6 @@ def wait_for(client, job_id, want, timeout=15):
             return html
 
         time.sleep(0.3)
-
     raise AssertionError(
         f"'{want}' nahi aaya. Aakhri page:\n{html[:1500]}"
     )

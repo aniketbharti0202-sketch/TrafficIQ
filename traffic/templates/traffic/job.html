@@ -140,7 +140,32 @@
     </div>
 
 </div>
+<!-- Speed Analytics -->
+<div class="card">
+    <h3>🚗 Speed Analytics</h3>
 
+    <div class="stats-grid">
+        <div class="stat-card">
+            <p>Average Speed</p>
+            <h2>{{ speed.average_kmh|default:0 }} km/h</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Maximum Speed</p>
+            <h2>{{ speed.max_kmh|default:0 }} km/h</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Minimum Speed</p>
+            <h2>{{ speed.min_kmh|default:0 }} km/h</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Speed Readings</p>
+            <h2>{{ speed.readings|default:0 }}</h2>
+        </div>
+    </div>
+</div>
 <!-- Video Information -->
 <div class="card">
     <h3>Video Information</h3>
